@@ -1,0 +1,528 @@
+{
+  "name": "rag telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -384,
+        -288
+      ],
+      "id": "1d92ddb2-7167-448c-a4d4-c9d1514fb63d",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "17tD6iYg7pP13302Vy-lCEOcLj_Nihvd2N17POFwV2qA",
+          "mode": "list",
+          "cachedResultName": "grades",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17tD6iYg7pP13302Vy-lCEOcLj_Nihvd2N17POFwV2qA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Feuille 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17tD6iYg7pP13302Vy-lCEOcLj_Nihvd2N17POFwV2qA/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -192,
+        -288
+      ],
+      "id": "83784218-89c6-4f35-81db-ef2063eef6ba",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nm20Cqzxgtx4EuQ9",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -16,
+        -272
+      ],
+      "id": "9f3eba38-a142-4fe8-b4e1-27173e43d1e7",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "path": "0b377a9e-5cbb-4ef7-84b8-b44afecb3c75",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -144,
+        64
+      ],
+      "id": "6e05db88-0a24-4d65-9c6c-477d6c61ebf6",
+      "name": "Webhook",
+      "webhookId": "0b377a9e-5cbb-4ef7-84b8-b44afecb3c75"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "students",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "parent_phone",
+              "keyValue": "={{ $json.query.sender_phone }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        144,
+        144
+      ],
+      "id": "94bcb4ae-234a-48a0-a470-a52a2c47fadb",
+      "name": "Get a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "Gwdvb441yb0RzRsL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "grades",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "massar_code",
+              "condition": "eq",
+              "keyValue": "={{ $json.massar_code }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        400,
+        96
+      ],
+      "id": "4fb5cc14-9ea4-4455-8875-94fc35cce381",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "Gwdvb441yb0RzRsL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cf961601-2306-4cb5-8d29-ff6abc135c82",
+              "name": "response_name",
+              "value": "={{(()=>{\n  const studentDataArray = $node[\"Get a row\"].json; // المصفوفة القادمة من Get a row\n  const gradesNode = $node[\"Get many rows\"]; // العقدة التي تحتوي على النقاط\n  let message = \"أهلاً بك.\\n\";\n  let studentName = null;\n\n  // ===> الوصول الصحيح للعنصر الأول [0] <===\n  if (studentDataArray && Array.isArray(studentDataArray) && studentDataArray.length > 0) {\n    const studentData = studentDataArray[0]; // <<<=== الوصول للعنصر الأول الصحيح\n    // ===================================\n    if (studentData && studentData.student_name) {\n         studentName = studentData.student_name;\n         message = `أهلاً بك. نقاط التلميذ ${studentName} هي:\\n`;\n    } else {\n         message = \"أهلاً بك.\\n\";\n    }\n\n    // التحقق من وجود النقاط وعرضها\n    if (gradesNode && Array.isArray(gradesNode.json) && gradesNode.json.length > 0) {\n      const grades = gradesNode.json;\n      let gradesAddedCount = 0;\n\n      grades.forEach(grade => {\n        // تحقق مضاعف مما إذا كان كائن النقطة وقيمة النقطة موجودين\n        if (grade && grade.grade_value !== null && grade.grade_value !== undefined) {\n          const subjectInfo = `المادة ID ${grade.subject_id || 'غير معروف'}`; // مؤقتاً\n          const examName = grade.exam_name || 'امتحان غير محدد';\n          const semester = grade.semester || 'دورة غير محددة';\n\n          message += `- ${examName} (${semester}) - ${subjectInfo}: ${grade.grade_value}\\n`;\n          gradesAddedCount++;\n        }\n      });\n\n      // إذا بعد المرور على النقاط، لم نضف أي نقطة صالحة، أضف رسالة \"لا توجد نقاط\"\n      if (gradesAddedCount === 0) {\n        message += \"لا توجد نقاط (صالحة) مسجلة حالياً.\\n\";\n      }\n    } else {\n      // إذا كانت gradesNode.json فارغة أو ليست مصفوفة\n      message += \"لا توجد نقاط مسجلة حالياً.\\n\";\n    }\n  } else {\n    // إذا لم نتمكن من العثور على بيانات الطالب في المقام الأول\n    message = \"عفواً، لم نتمكن من العثور على معلومات الطالب المرتبطة بهذا الرقم.\\n\";\n  }\n\n  return message; // النهاية دائماً بـ return\n})()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        608,
+        176
+      ],
+      "id": "5ac9f4ad-2c0d-482d-965c-853860a5ded1",
+      "name": "Edit Fields",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.response_name }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        800,
+        176
+      ],
+      "id": "fd8cf6a5-a3d7-46fd-a735-19dac8fb8984",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "grades",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "massar_code",
+              "condition": "eq",
+              "keyValue": "={{ $json.massar_code }}"
+            },
+            {
+              "keyName": "subject_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.subject_id }}"
+            },
+            {
+              "keyName": "grade_value",
+              "condition": "eq",
+              "keyValue": "={{ $json.grade_value }}"
+            },
+            {
+              "keyName": "exam_name",
+              "condition": "eq",
+              "keyValue": "={{ $json.exam_name }}"
+            },
+            {
+              "keyName": "semester",
+              "condition": "eq",
+              "keyValue": "={{ $json.semester }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -208
+      ],
+      "id": "756ed4a2-1d3f-4bda-8230-f0850074a111",
+      "name": "Get many rows1",
+      "credentials": {
+        "supabaseApi": {
+          "id": "Gwdvb441yb0RzRsL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "80abcd38-3a1b-4c8f-8e31-e27a6b339ed5",
+              "leftValue": "={{ $json.massar_code }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ad04d4d4-dd36-4e2f-85c1-642d9e399d5e",
+              "leftValue": "={{ $json.grade_value }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        144,
+        -160
+      ],
+      "id": "f31f5a2e-3fa9-4ce5-a7fa-dd065145653e",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "40d442f1-3184-4e80-b1a0-0d17d36bbd0b",
+              "leftValue": "={{ $items.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        -224
+      ],
+      "id": "00ad2628-024d-44cd-a72a-7423d1151000",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "tableId": "grades",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "massar_code",
+              "fieldValue": "={{ $('Loop Over Items').item.json.massar_code }}"
+            },
+            {
+              "fieldId": "subject_id",
+              "fieldValue": "={{ $('Loop Over Items').item.json.subject_id }}"
+            },
+            {
+              "fieldId": "grade_value",
+              "fieldValue": "={{ $('Loop Over Items').item.json.grade_value }}"
+            },
+            {
+              "fieldId": "exam_name",
+              "fieldValue": "={{ $('Loop Over Items').item.json.exam_name }}"
+            },
+            {
+              "fieldId": "semester",
+              "fieldValue": "={{ $('Loop Over Items').item.json.semester }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        752,
+        -128
+      ],
+      "id": "3f925e30-a3b6-428d-86f0-4dab0cc463bd",
+      "name": "Create a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "Gwdvb441yb0RzRsL",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "grades",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Get many rows1').item.json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "grade_value",
+              "fieldValue": "={{ $('Loop Over Items').item.json.grade_value }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        752,
+        -320
+      ],
+      "id": "f324f400-18de-4ae0-88d5-bc740bb1d575",
+      "name": "Update a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "Gwdvb441yb0RzRsL",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a row": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get many rows1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4ccf9ee9-d017-4aa1-9402-d50e7738769f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1bc520311c1de94185d4243e6d7773c0ab18115c11965eea696ac5055b2a8bd9"
+  },
+  "id": "kWaWuBdd4kRKhE5F",
+  "tags": []
+}
